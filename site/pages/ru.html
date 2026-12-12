@@ -1,4 +1,4 @@
-<!-- {"title": "eimzo-ts — подключение E-IMZO на сайте (TypeScript)", "description": "Неофициальная TypeScript-библиотека для E-IMZO: список ключей ЭЦП, подпись PKCS#7, вход по ЭЦП. Без зависимостей, для Angular, React, Vue и обычных страниц.", "path": "ru/", "lang": "ru", "type": "SoftwareSourceCode"} -->
+<!-- {"title": "eimzo-ts — подключение E-IMZO на сайте (TypeScript, npm)", "description": "Неофициальная TypeScript-библиотека для E-IMZO: список ключей ЭЦП, подпись PKCS#7, вход по ЭЦП. Без зависимостей, для Angular, React, Vue и обычных страниц.", "path": "ru/", "lang": "ru", "type": "SoftwareSourceCode"} -->
     <h1>eimzo-ts: подключение E-IMZO на сайте</h1>
     <p class="lead">TypeScript-библиотека для работы с <a href="https://e-imzo.uz">E-IMZO</a> из браузера: список ключей
       ЭЦП, подпись PKCS#7, вход по ЭЦП.</p>
@@ -36,6 +36,11 @@ const pkcs7 = await eimzo.signDocument('документ'); // подпись + 
       <li>Подпись проверяет ваш backend через e-imzo-server. Библиотека подписи не проверяет.</li>
     </ol>
 
+    <h2>На localhost работает, на сайте — нет</h2>
+    <p>С версии 147 Chrome спрашивает пользователя, можно ли сайту подключиться к программе на компьютере, а на
+      <code>localhost</code> не спрашивает. Открывайте сайт по https и вызывайте E-IMZO по клику. Если пользователь
+      запретил доступ, библиотека вернёт ошибку <code>PERMISSION_DENIED</code>.</p>
+
     <h2>Когда не подходит</h2>
     <ul>
       <li>Проверка подписи — только e-imzo-server на сервере.</li>
@@ -48,6 +53,7 @@ const pkcs7 = await eimzo.signDocument('документ'); // подпись + 
       <li><a href="https://github.com/abduazimkhuja/eimzo-ts/blob/main/README.ru.md">README на русском</a>: API, ошибки, пароль, фреймворки.</li>
       <li><a href="https://github.com/abduazimkhuja/eimzo-ts/blob/main/docs/backend.md">Backend</a>: эндпоинты, пример на Spring Boot, статусы <code>/backend/auth</code>, безопасность.</li>
       <li><a href="https://github.com/abduazimkhuja/eimzo-ts/blob/main/docs/migration.md">Переход с e-imzo.js</a>.</li>
+      <li><a href="https://www.npmjs.com/package/eimzo-ts">Пакет eimzo-ts в npm</a>.</li>
       <li><a href="../demo/">Демо</a> — работает и без E-IMZO.</li>
       <li>Подробная документация на английском: <a href="../login/">вход</a>, <a href="../sign/">подпись</a>,
         <a href="../api/">API</a>, <a href="../faq/">FAQ</a>, <a href="../troubleshooting/">ошибки</a>.</li>

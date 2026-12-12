@@ -1,0 +1,60 @@
+<!-- {"title": "eimzo-ts — saytga E-IMZO ulash (TypeScript, npm)", "description": "E-IMZO uchun norasmiy TypeScript kutubxonasi (npm): ERI kalitlari roʻyxati, PKCS#7 imzo, ERI orqali kirish. Angular, React, Vue va oddiy sahifalar uchun.", "path": "uz/", "lang": "uz", "type": "SoftwareSourceCode"} -->
+    <h1>eimzo-ts: saytga E-IMZO ulash</h1>
+    <p class="lead">Brauzerdan <a href="https://e-imzo.uz">E-IMZO</a> bilan ishlash uchun TypeScript kutubxonasi: ERI
+      (elektron raqamli imzo) kalitlari roʻyxati, PKCS#7 imzo va ERI orqali kirish.</p>
+    <p class="note">Norasmiy kutubxona. E-IMZO ishlab chiquvchilariga aloqasi yoʻq.</p>
+
+    <h2>Bu nima</h2>
+    <p>Rasmiy misoldagi <code>e-imzo.js</code> va <code>e-imzo-client.js</code> oʻrnini bosadi: E-IMZO chaqiruvlari oʻsha,
+      lekin Promise, tiplar va xato kodlari bilan, global oʻzgaruvchilarsiz va qoʻshimcha paketlarsiz. Xato xabarlari
+      oʻzbek (lotin va kirill), qoraqalpoq, rus va ingliz tillarida.</p>
+
+    <h2>Oʻrnatish</h2>
+    <pre><code>npm install eimzo-ts</code></pre>
+
+    <h2>Misol</h2>
+<pre><code>import { createEimzo, createFetchBackend, DEV_API_KEYS } from 'eimzo-ts';
+
+const eimzo = createEimzo({
+  apiKeys: { ...DEV_API_KEYS, 'my-site.uz': 'my-site.uz uchun API-KEY' },
+  locale: 'uz-Latn',
+  backend: createFetchBackend({
+    challengeUrl: '/api/eimzo/challenge',
+    loginUrl: '/api/eimzo/login',
+    timestampUrl: '/api/eimzo/timestamp',
+  }),
+});
+
+const keys = await eimzo.listKeys();              // foydalanuvchi kalitlari
+const user = await eimzo.login(keys[0]);          // kirish: parolni E-IMZO oynasi soʻraydi
+const pkcs7 = await eimzo.signDocument('hujjat'); // imzo + vaqt belgisi</code></pre>
+
+    <h2>Qanday ishlaydi</h2>
+    <ol>
+      <li>Sahifa foydalanuvchi kompyuteridagi E-IMZO ga ulanadi: <code>ws://127.0.0.1:64646</code> (http) yoki
+        <code>wss://127.0.0.1:64443</code> (https).</li>
+      <li>Parol E-IMZO oynasida kiritiladi, sayt uni koʻrmaydi.</li>
+      <li>Imzoni sizning backend e-imzo-server orqali tekshiradi. Kutubxona imzoni tekshirmaydi.</li>
+    </ol>
+
+    <h2>localhost da ishlaydi, saytda ishlamaydi</h2>
+    <p>Chrome 147 dan boshlab brauzer saytga kompyuterdagi dasturga ulanish uchun ruxsat soʻraydi, <code>localhost</code>
+      da esa soʻramaydi. Saytni https orqali oching va E-IMZO ni tugma bosilganda chaqiring. Foydalanuvchi ruxsat
+      bermasa, kutubxona <code>PERMISSION_DENIED</code> xatosini qaytaradi.</p>
+
+    <h2>Qachon mos kelmaydi</h2>
+    <ul>
+      <li>Imzoni tekshirish — faqat serverda, e-imzo-server orqali.</li>
+      <li>Mobil imzo (ID-CARD E-IMZO MOBILE) — hozircha yoʻq.</li>
+      <li>Tayyor UI komponentlar — yoʻq.</li>
+    </ul>
+
+    <h2>Hujjatlar</h2>
+    <ul>
+      <li><a href="../demo/">Demo</a> — E-IMZO oʻrnatilmagan boʻlsa ham ishlaydi.</li>
+      <li>Ingliz tilida: <a href="../login/">kirish</a>, <a href="../sign/">imzolash</a>, <a href="../api/">API</a>,
+        <a href="../faq/">FAQ</a>, <a href="../troubleshooting/">xatolar</a>.</li>
+      <li><a href="../ru/">Rus tilida</a>.</li>
+      <li><a href="https://www.npmjs.com/package/eimzo-ts">npm</a> va
+        <a href="https://github.com/abduazimkhuja/eimzo-ts">GitHub</a>.</li>
+    </ul>

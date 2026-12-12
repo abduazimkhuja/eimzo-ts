@@ -26,6 +26,13 @@ const NAV = [
   ['demo/', 'Demo'],
 ];
 
+// Главная страница на других языках: hreflang и ссылки в подвале.
+const HOMES = [
+  ['en', '', 'English'],
+  ['ru', 'ru/', 'Русский'],
+  ['uz', 'uz/', 'Oʻzbekcha'],
+];
+
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function readPage(file) {
@@ -89,10 +96,14 @@ function render(page) {
   const nav = NAV.map(
     ([path, label]) => `<a href="${prefix}${path}"${path === page.path ? ' aria-current="page"' : ''}>${label}</a>`,
   ).join('\n      ');
-  const alternates =
-    page.lang === 'ru' || page.path === ''
-      ? `\n  <link rel="alternate" hreflang="en" href="${SITE}">\n  <link rel="alternate" hreflang="ru" href="${SITE}ru/">`
-      : '';
+  const alternates = HOMES.some(([, path]) => path === page.path)
+    ? [...HOMES, ['x-default', '']]
+        .map(([lang, path]) => `\n  <link rel="alternate" hreflang="${lang}" href="${SITE}${path}">`)
+        .join('')
+    : '';
+  const languages = HOMES.map(([lang, path, label]) => `<a href="${prefix}${path}" lang="${lang}">${label}</a>`).join(
+    ' · ',
+  );
   return `<!doctype html>
 <html lang="${page.lang}">
 <head>
@@ -120,7 +131,7 @@ function render(page) {
 ${page.body.trim()}
   </main>
   <footer>
-    <p>eimzo-ts ${pkg.version} · MIT · <a href="${REPO}">GitHub</a> · <a href="https://www.npmjs.com/package/eimzo-ts">npm</a> · <a href="${prefix}ru/">Русский</a></p>
+    <p>eimzo-ts ${pkg.version} · MIT · <a href="${REPO}">GitHub</a> · <a href="https://www.npmjs.com/package/eimzo-ts">npm</a> · ${languages}</p>
     <p>Unofficial library, not affiliated with the developers of E-IMZO.</p>
   </footer>
 </body>

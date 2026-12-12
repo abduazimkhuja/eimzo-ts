@@ -170,7 +170,7 @@
 - Сборки ESM, CJS и IIFE (`EimzoClient`) с типами.
 - Демо с режимом без E-IMZO и просмотром содержимого PKCS#7.
 
-[Unreleased]: https://github.com/abduazimkhuja/eimzo-ts/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/abduazimkhuja/eimzo-ts/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/abduazimkhuja/eimzo-ts/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/abduazimkhuja/eimzo-ts/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/abduazimkhuja/eimzo-ts/compare/v0.3.0...v0.4.0
