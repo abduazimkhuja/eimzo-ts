@@ -45,19 +45,21 @@ const ATTRIBUTE_START = /(?:^|,)\s*([A-Za-z][A-Za-z0-9]*|\d+(?:\.\d+)+)=/g;
 
 /**
  * Разбирает строку вида `cn=Иванов,uid=123,validto=2024.09.24 23:59:59` в словарь
- * с ключами в верхнем регистре. Значения могут содержать запятые.
+ * с ключами в верхнем регистре. Значения могут содержать запятые, в том числе экранированные `\,`.
  */
 export function parseX500(source: string): Record<string, string> {
   const matches: { key: string; start: number; end: number }[] = [];
   ATTRIBUTE_START.lastIndex = 0;
   for (let m = ATTRIBUTE_START.exec(source); m; m = ATTRIBUTE_START.exec(source)) {
+    // `\,` — запятая внутри значения. Без lookbehind: Safari до 16.4 его не разбирает.
+    if (source[m.index - 1] === '\\') continue;
     matches.push({ key: m[1], start: m.index, end: m.index + m[0].length });
   }
   const result: Record<string, string> = {};
   matches.forEach((m, i) => {
     const key = OID_ALIASES[m.key] ?? m.key.toUpperCase();
     const value = source.slice(m.end, i + 1 < matches.length ? matches[i + 1].start : source.length);
-    if (!(key in result)) result[key] = value;
+    if (!(key in result)) result[key] = value.replace(/\\,/g, ',');
   });
   return result;
 }

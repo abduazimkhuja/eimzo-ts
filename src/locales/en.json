@@ -1,5 +1,6 @@
 {
   "NOT_INSTALLED": "Cannot connect to E-IMZO. Make sure the E-IMZO application is installed and running.",
+  "PERMISSION_DENIED": "The browser blocked access to E-IMZO. In the site settings (the icon to the left of the address), allow this site to access the local network and apps on this device, then try again.",
   "WEBSOCKET_UNSUPPORTED": "Your browser does not support WebSocket. Please update your browser.",
   "NOT_IN_BROWSER": "E-IMZO is only available in the browser. Do not call the library on the server (SSR).",
   "TIMEOUT": "E-IMZO did not respond in time. Please try again.",

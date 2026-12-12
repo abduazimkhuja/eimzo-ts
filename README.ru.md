@@ -81,13 +81,13 @@ const pkcs7 = await eimzo.signDocument('документ'); // подпись + 
 
 | Опция | По умолчанию | |
 |---|---|---|
-| `apiKeys` | — | `{ домен: ключ }` или `[домен, ключ, ...]`. Для localhost — `DEV_API_KEYS`. |
+| `apiKeys` | — | `{ домен: ключ }`, `[домен, ключ, ...]` или строка `'домен=ключ,домен=ключ'` (для переменной окружения). Для localhost — `DEV_API_KEYS`. |
 | `backend` | — | `createFetchBackend(...)` или свой объект, см. ниже. |
-| `minVersion` | `'4.86'` | Ниже — ошибка `OUTDATED_VERSION`. |
+| `minVersion` | `'4.86'` | Ниже — ошибка `OUTDATED_VERSION`. Токены `ftjc` есть только в E-IMZO старше 4.12: для них укажите `'3.37'`. |
 | `locale` | `'ru'` | `'ru'`, `'uz-Latn'`, `'uz-Cyrl'`, `'kaa'`, `'en'` или свой код. |
 | `messages` | — | Свои тексты ошибок. Недостающие берутся из `messages.ru`, затем из встроенного русского. |
 | `autoReloadKey` | `true` | Если E-IMZO забыл `keyId`, загрузить ключ заново и повторить подпись. |
-| `timeoutMs` | без ограничения | Таймаут каждого вызова E-IMZO. Для одной операции — `signal: AbortSignal.timeout(ms)`. |
+| `timeoutMs` | 30 с, кроме вызовов, ждущих пользователя | Таймаут каждого вызова E-IMZO. По умолчанию загрузка ключа, подпись и `call()` не ограничены: они ждут ввода пароля. Своё значение действует на все вызовы, включая подпись; `0` отключает таймаут. Для одной операции — `signal: AbortSignal.timeout(ms)`. |
 | `url`, `WebSocketImpl`, `transport` | | Для тестов и нестандартного окружения. |
 
 ## Ошибки
@@ -120,6 +120,7 @@ try {
 | `BACKEND_NOT_CONFIGURED` | Нет нужного метода в `backend` — ошибка в коде. |
 | `BACKEND_ERROR` | Backend ответил ошибкой; `httpStatus`, `params.detail`. |
 | `EIMZO_ERROR` | Прочие ошибки E-IMZO; исходный текст в `reason`, код в `status`. |
+| `PERMISSION_DENIED` | Пользователь запретил сайту доступ к программам на компьютере. См. [Разрешение браузера](#разрешение-браузера-chrome-147). |
 | `NOT_IN_BROWSER` | Вызов на сервере (SSR): E-IMZO работает на компьютере пользователя. См. [SSR](#ssr). |
 | `TIMEOUT`, `WEBSOCKET_UNSUPPORTED` | Редкие случаи. |
 
@@ -285,6 +286,35 @@ if (isPlatformBrowser(inject(PLATFORM_ID))) keys = await eimzo.listKeys();
 
 Не вызывайте методы в серверном коде: экземпляр на уровне модуля общий для всех запросов сервера. Скрипты на Node,
 которые работают с локальным E-IMZO, должны передавать `WebSocketImpl`.
+
+## Разрешение браузера (Chrome 147+)
+
+С версии 147 Chrome спрашивает пользователя, прежде чем сайт откроет WebSocket к программе на его компьютере, а
+E-IMZO — такая программа. **На `localhost` вы этого не увидите**: запрос появляется только на опубликованном сайте.
+
+- Открывайте сайт по **https**. На http-сайте Chrome блокирует соединение без запроса.
+- Первый вызов E-IMZO делайте по клику, а не при загрузке страницы, и объясните, зачем браузер спросит разрешение.
+- Если пользователь запретил доступ, вызовы отклоняются с `PERMISSION_DENIED` (а не `NOT_INSTALLED`).
+- В iframe добавьте `allow="loopback-network"` самому `<iframe>` и всем родительским.
+
+```ts
+import { getLocalNetworkPermission } from 'eimzo-ts';
+
+// 'granted' | 'prompt' | 'denied' | 'unsupported' (другие браузеры: просто вызывайте E-IMZO)
+if ((await getLocalNetworkPermission()) === 'prompt') showHint('Браузер спросит доступ к E-IMZO. Нажмите «Разрешить».');
+```
+
+## Тесты без E-IMZO
+
+```ts
+import { createEimzo } from 'eimzo-ts';
+import { createMockTransport } from 'eimzo-ts/testing';
+
+const eimzo = createEimzo({ transport: createMockTransport() }); // два ключа, второй просрочен
+const cancelled = createEimzo({ transport: createMockTransport({ failWith: 'CANCELLED' }) }); // или 'WRONG_PASSWORD'
+```
+
+Подпись имитации — правильная структура PKCS#7 со случайными байтами; e-imzo-server её не примет.
 
 ## API-ключи
 

@@ -33,6 +33,9 @@ Rules that prevent common bugs:
   `loadKey()` per signature makes E-IMZO ask for the password every time.
 - Call it **only in the browser**. With SSR (Next.js, Nuxt, Angular SSR) call it from client-only code; a call on the
   server rejects with `NOT_IN_BROWSER` (a Node script must pass `WebSocketImpl`).
+- Make the first E-IMZO call on a user's click, not on page load: Chrome 147+ asks for permission to reach 127.0.0.1 on
+  deployed sites (not on `localhost`). A refusal is `PERMISSION_DENIED`.
+- In app tests use `createMockTransport()` from `eimzo-ts/testing`.
 - Branch on `error.code` (or `isEimzoError(e, 'CODE')`), never on `error.message`. Show `eimzo.t(error)`.
 - Treat `CANCELLED` as "the user changed their mind", not as an error to display.
 - `KEY_NOT_LOADED` and `BACKEND_NOT_CONFIGURED` mean the calling code is wrong: `sign()` before `loadKey()`,

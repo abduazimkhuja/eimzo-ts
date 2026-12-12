@@ -1,5 +1,6 @@
 {
   "NOT_INSTALLED": "E-IMZO menen baylanıs joq. E-IMZO baǵdarlaması ornatılǵanın hám iske túsirilgenin tekseriń.",
+  "PERMISSION_DENIED": "Brauzer E-IMZO menen baylanıstı bloklaǵan. Sayt sazlamalarında (mánzildiń shep tárepindegi belgi) jergilikli tarmaqqa hám qurılmadaǵı baǵdarlamalarǵa ruqsat beriń hám qaytadan urınıp kóriń.",
   "WEBSOCKET_UNSUPPORTED": "Brauzer WebSocket texnologiyasın qollap-quwatlamaydı. Brauzerdi jańalań.",
   "NOT_IN_BROWSER": "E-IMZO tek brauzerde isleydi. Kitapxananı serverde (SSR) shaqırmań.",
   "TIMEOUT": "E-IMZO óz waqtında juwap bermedi. Qaytadan urınıp kóriń.",

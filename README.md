@@ -176,6 +176,8 @@ unloaded the previous key, that key stays unloaded.
 - Error messages in Russian, Uzbek (Latin and Cyrillic), Karakalpak, and English; you can override any text.
 - Concurrent `sign()` calls are queued, so a double click does not open two password windows.
 - Cancellation with `AbortSignal` (`{ signal }`) for every method that waits for E-IMZO or the backend.
+- If E-IMZO was closed or restarted, the next call checks the version and sets the API keys again. No page
+  reload is needed.
 - If E-IMZO has forgotten the `keyId` (24 hours passed, or E-IMZO restarted), the key is loaded again and
   the signature is retried (`autoReloadKey`).
 - `unloadKey()` on logout removes the key and its remembered password from E-IMZO.
@@ -215,13 +217,13 @@ Other exports: `createFetchBackend`, `EimzoError`, `isEimzoError`, `formatEimzoE
 
 | Option | Default | Description |
 |---|---|---|
-| `apiKeys` | — | `{ domain: key }` or `[domain, key, ...]`. Use `DEV_API_KEYS` for `localhost` and `127.0.0.1`. If omitted, `apikey` is not called. |
+| `apiKeys` | — | `{ domain: key }`, `[domain, key, ...]`, or the string `'domain=key,domain=key'` (for an environment variable). Use `DEV_API_KEYS` for `localhost` and `127.0.0.1`. If omitted, `apikey` is not called. |
 | `backend` | — | `createFetchBackend(...)` or your own `{ getChallenge, login, timestamp }`. |
-| `minVersion` | `'4.86'` | Older E-IMZO → `OUTDATED_VERSION`. |
+| `minVersion` | `'4.86'` | Older E-IMZO → `OUTDATED_VERSION`. `ftjc` tokens exist only on E-IMZO older than 4.12: to support them, set `'3.37'`. |
 | `locale` | `'ru'` | `'ru'`, `'uz-Latn'`, `'uz-Cyrl'`, `'kaa'`, `'en'`, or your own code with `messages`. |
 | `messages` | — | Override texts: `{ en: { WRONG_PASSWORD: '...' } }`; a new language is a full object (see `eimzo-ts/locales/ru.json`). Missing texts fall back to `messages.ru`, then to built-in Russian. |
 | `autoReloadKey` | `true` | Reload the key and retry when E-IMZO no longer knows the `keyId`. |
-| `timeoutMs` | none | Timeout of every E-IMZO call. Off by default because signing waits for the user. For a limit on one operation, pass `signal: AbortSignal.timeout(ms)`. |
+| `timeoutMs` | 30 s, except calls that wait for the user | Timeout of every E-IMZO call. By default, calls that can open a password window (loading a key, signing) and `call()` are not limited. Your own value applies to every call, signing included; `0` turns timeouts off. For a limit on one operation, pass `signal: AbortSignal.timeout(ms)`. |
 | `url`, `WebSocketImpl`, `transport` | — | For tests and non-standard environments. |
 
 ### Error codes
@@ -239,6 +241,7 @@ Other exports: `createFetchBackend`, `EimzoError`, `isEimzoError`, `formatEimzoE
 | `BACKEND_NOT_CONFIGURED` | A required `backend` method is missing — a bug in the calling code. |
 | `BACKEND_ERROR` | Your backend returned an error (`httpStatus`, `params.detail`). |
 | `EIMZO_ERROR` | Any other E-IMZO error; see `reason` and `status`. |
+| `PERMISSION_DENIED` | The user blocked the site's access to programs on this computer. See [Browser permission](#browser-permission-chrome-147). |
 | `NOT_IN_BROWSER` | Called on the server (SSR): E-IMZO runs on the user's computer. See [SSR](#server-side-rendering-ssr). |
 | `TIMEOUT`, `WEBSOCKET_UNSUPPORTED` | Rare. |
 
@@ -291,6 +294,35 @@ Do not call it in server code and keep the instance out of per-request state: on
 shared by all requests. Node scripts that talk to a local E-IMZO must pass `WebSocketImpl`
 (see [Compatibility](#compatibility)).
 
+## Browser permission (Chrome 147+)
+
+Since version 147 Chrome asks the user before a website may open a WebSocket to a program on their computer, and
+E-IMZO is such a program. **You will not see this on `localhost`**: the prompt appears only on a deployed site.
+
+- Serve the site over **https**. On a plain http site Chrome blocks the connection without asking.
+- Make the first E-IMZO call on a click, not on page load, and tell the user why the browser will ask.
+- If the user blocked access, calls reject with `PERMISSION_DENIED` (not `NOT_INSTALLED`).
+- In an iframe, add `allow="loopback-network"` to the `<iframe>` and to every parent iframe.
+
+```ts
+import { getLocalNetworkPermission } from 'eimzo-ts';
+
+// 'granted' | 'prompt' | 'denied' | 'unsupported' (other browsers: just call E-IMZO)
+if ((await getLocalNetworkPermission()) === 'prompt') showHint('The browser will ask for access to E-IMZO. Click "Allow".');
+```
+
+## Testing without E-IMZO
+
+```ts
+import { createEimzo } from 'eimzo-ts';
+import { createMockTransport } from 'eimzo-ts/testing';
+
+const eimzo = createEimzo({ transport: createMockTransport() }); // two keys, the second one is expired
+const cancelled = createEimzo({ transport: createMockTransport({ failWith: 'CANCELLED' }) }); // or 'WRONG_PASSWORD'
+```
+
+The mock signature is a valid PKCS#7 structure with random bytes inside; e-imzo-server rejects it.
+
 ## Compatibility
 
 - **Browsers:** any modern browser with WebSocket. The build targets ES2020.
@@ -328,20 +360,8 @@ production, request an API key for each domain and subdomain.
 **Is the password sent to my site?** No. E-IMZO asks for it in its own window. Without "Remember for 6 hours"
 it is remembered for 1 minute per `keyId`.
 
-**How do I test my code without E-IMZO?** Pass your own `transport` — a function
-`(request) => Promise<response>`:
-
-```ts
-const eimzo = createEimzo({
-  transport: async (req) => {
-    if (req.name === 'version') return { success: true, major: '6', minor: '3' };
-    if (req.plugin === 'pfx' && req.name === 'list_all_certificates') return { success: true, certificates: [] };
-    return { success: false, reason: `not mocked: ${req.plugin}.${req.name}` };
-  },
-});
-```
-
-The demo's mock ([`demo/mock-eimzo.js`](demo/mock-eimzo.js)) is a fuller example.
+**How do I test my code without E-IMZO?** Use `createMockTransport()` from `eimzo-ts/testing`, see
+[Testing without E-IMZO](#testing-without-e-imzo), or pass your own `transport` function.
 
 **Can I read what is inside a PKCS#7?** The demo has a viewer ([`demo/pkcs7-viewer.js`](demo/pkcs7-viewer.js))
 that shows the document, signer, and signing time. It does not verify the signature.
@@ -354,6 +374,7 @@ that shows the document, signer, and signing time. It does not verify the signat
 | Symptom | Cause and fix |
 |---|---|
 | `NOT_INSTALLED` | E-IMZO is not running. Start it (tray icon) or install it from [e-imzo.uz](https://e-imzo.uz/main/downloads/). |
+| Works on `localhost`, `NOT_INSTALLED` or `PERMISSION_DENIED` on the deployed site | Chrome blocks access to 127.0.0.1. See [Browser permission](#browser-permission-chrome-147). |
 | `API_KEY_REJECTED`, or E-IMZO functions fail on a new domain | No API key for this domain. Use Developer mode for testing; add the production key to `apiKeys`. |
 | `OUTDATED_VERSION` | Update E-IMZO, or lower `minVersion` if you know your users' versions. |
 | `WRONG_PASSWORD` with `reason` "Password is not ASCII" | The password was typed in another keyboard layout. |

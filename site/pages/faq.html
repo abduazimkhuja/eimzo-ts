@@ -37,6 +37,12 @@
       <p>Yes. On https pages it connects to <code>wss://127.0.0.1:64443</code>, on http pages to
         <code>ws://127.0.0.1:64646</code>.</p></details>
 
+    <details><summary>Why does E-IMZO work on localhost but not on my deployed site?</summary>
+      <p>Since version 147 Chrome asks the user before a website may open a WebSocket to 127.0.0.1, where E-IMZO
+        runs. Pages on <code>localhost</code> are not asked. Serve the site over https, make the first E-IMZO call on a
+        click, and handle the <code>PERMISSION_DENIED</code> error. In an iframe, add
+        <code>allow="loopback-network"</code>.</p></details>
+
     <details><summary>Do I need an API key?</summary>
       <p>For <code>localhost</code> and <code>127.0.0.1</code> use <code>DEV_API_KEYS</code>. For other domains during
         development, enable Developer mode in the E-IMZO tray menu. For production, each domain and subdomain needs its
@@ -47,8 +53,8 @@
         loaded key. <code>unloadKey()</code> removes the key and the remembered password.</p></details>
 
     <details><summary>How do I test without E-IMZO?</summary>
-      <p>Pass a <code>transport</code> function to <code>createEimzo</code> that returns fake E-IMZO responses. The
-        <a href="../demo/">demo</a> includes a full mock with fake keys.</p></details>
+      <p>Pass <code>createMockTransport()</code> from <code>eimzo-ts/testing</code> as <code>transport</code>; it has
+        fake keys and can simulate Cancel and a wrong password. The <a href="../demo/">demo</a> also works without E-IMZO.</p></details>
 
     <details><summary>Is signingTime reliable?</summary>
       <p>No. It is the user's computer clock. Add a timestamp with <code>signDocument()</code> and check it on the

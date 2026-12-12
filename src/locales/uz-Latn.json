@@ -1,5 +1,6 @@
 {
   "NOT_INSTALLED": "E-IMZO bilan aloqa yoʻq. E-IMZO dasturi oʻrnatilgan va ishga tushirilganiga ishonch hosil qiling.",
+  "PERMISSION_DENIED": "Brauzer E-IMZO ga ulanishni bloklagan. Sayt sozlamalarida (manzilning chap tomonidagi belgi) mahalliy tarmoq va qurilmadagi ilovalarga ruxsat bering va qayta urinib koʻring.",
   "WEBSOCKET_UNSUPPORTED": "Brauzer WebSocket texnologiyasini qoʻllab-quvvatlamaydi. Brauzerni yangilang.",
   "NOT_IN_BROWSER": "E-IMZO faqat brauzerda ishlaydi. Kutubxonani serverda (SSR) chaqirmang.",
   "TIMEOUT": "E-IMZO oʻz vaqtida javob bermadi. Qaytadan urinib koʻring.",

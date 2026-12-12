@@ -112,4 +112,5 @@ done on the server.
    correct password. Without E-IMZO, the hosted demo at https://abduazimkhuja.github.io/eimzo-ts/demo/
    shows the flow with mock keys.
 
-For unit tests, pass `transport: async (request) => response` to `createEimzo` instead of mocking WebSocket.
+For unit tests, pass `transport: createMockTransport()` from `eimzo-ts/testing` (`{ failWith: 'CANCELLED' | 'WRONG_PASSWORD' }`)
+instead of mocking WebSocket.

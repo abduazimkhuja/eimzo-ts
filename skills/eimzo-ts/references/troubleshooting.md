@@ -5,9 +5,10 @@ Read `error.code` first, then `error.reason` / `error.status` (raw E-IMZO data) 
 | code | Typical cause | Fix |
 |---|---|---|
 | `NOT_INSTALLED` | E-IMZO is not running or not installed; the WebSocket to 127.0.0.1 closed. `wsCode` has the close code. | Ask the user to start E-IMZO or install it from https://e-imzo.uz/main/downloads/. |
+| `PERMISSION_DENIED` | Chrome 147+ (Local Network Access): the user blocked the site's access to 127.0.0.1. Never happens on `localhost`. | Ask the user to allow it in the site settings. Use https; make the first call on a click; check `getLocalNetworkPermission()`; in an iframe add `allow="loopback-network"`. |
 | `NOT_IN_BROWSER` | A method was called on the server (SSR, no `window`). | Call it from client-only code (`useEffect`, `onMounted`, `isPlatformBrowser`); in a Node script pass `WebSocketImpl`. |
 | `WEBSOCKET_UNSUPPORTED` | No `WebSocket` in the browser (very old browser). | Update the browser. |
-| `TIMEOUT` | `timeoutMs` is set and E-IMZO (or the user) did not answer in time. | Raise or remove `timeoutMs`. |
+| `TIMEOUT` | E-IMZO did not answer within 30 s, or E-IMZO (or the user) did not answer within your `timeoutMs`. | Restart E-IMZO; raise or remove your `timeoutMs`. |
 | `OUTDATED_VERSION` | Installed E-IMZO is older than `minVersion` (default 4.86). | Ask the user to update E-IMZO. |
 | `API_KEY_REJECTED` | No valid API key for the page's domain. | `DEV_API_KEYS` for localhost; "Developer mode" in the E-IMZO tray for test domains; an issued key per production domain/subdomain. |
 | `WRONG_PASSWORD` | Wrong key password. `reason` "Password is not ASCII" means a non-Latin keyboard layout. | Let the user retry. E-IMZO itself already showed a message. |

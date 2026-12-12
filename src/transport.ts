@@ -15,20 +15,30 @@ export interface EimzoResponse {
   [key: string]: unknown;
 }
 
+export interface TransportCallOptions extends EimzoCallOptions {
+  /**
+   * Таймаут ответа E-IMZO на этот вызов, мс, если не задан общий `timeoutMs`. `0` — не ограничен.
+   * Отсчитывается после подключения: до него браузер может спрашивать разрешение у пользователя.
+   */
+  timeoutMs?: number;
+}
+
 /**
  * Один вызов функции E-IMZO. Подменяется в тестах или для нестандартного окружения.
  * `options.signal` необязателен для своих реализаций: без него отмена срабатывает
  * только между вызовами.
  */
-export type Transport = (request: EimzoRequest, options?: EimzoCallOptions) => Promise<EimzoResponse>;
+export type Transport = (request: EimzoRequest, options?: TransportCallOptions) => Promise<EimzoResponse>;
 
 export interface WebSocketTransportOptions {
   /** По умолчанию выбирается по протоколу страницы, см. `defaultEimzoUrl()`. */
   url?: string;
   /**
-   * Таймаут одного вызова, мс. По умолчанию не ограничен: `create_pkcs7`
-   * ждёт, пока пользователь введёт пароль. Работает и через EIMZOEXT;
-   * завершает ожидание ответа, но не гарантирует отмену операции в E-IMZO.
+   * Таймаут каждого вызова, мс. По умолчанию 30 секунд для вызовов без участия пользователя
+   * (версия, API-ключи, списки, выгрузка ключа) и без ограничения для загрузки ключа, проверки
+   * пароля, подписи и `call()`: они ждут, пока пользователь введёт пароль. Своё значение действует
+   * на все вызовы, включая подпись, и на подключение; `0` отключает таймаут. Работает и через EIMZOEXT; завершает
+   * ожидание ответа, но не гарантирует отмену операции в E-IMZO.
    */
   timeoutMs?: number;
   /** Реализация WebSocket, если глобальной нет. */
@@ -63,9 +73,33 @@ function isBrowserLike(): boolean {
   );
 }
 
+export type LocalNetworkPermission = PermissionState | 'unsupported';
+
+/**
+ * Разрешил ли пользователь сайту подключаться к программам на своём компьютере. Chrome 147+
+ * спрашивает об этом при первом обращении к E-IMZO со страницы не на localhost.
+ * `'prompt'` — ещё не спрашивал: объясните, зачем это нужно, и вызывайте E-IMZO по клику.
+ * `'unsupported'` — браузер такого разрешения не знает.
+ */
+export async function getLocalNetworkPermission(): Promise<LocalNetworkPermission> {
+  try {
+    const { state } = await navigator.permissions.query({ name: 'loopback-network' as PermissionName });
+    return state;
+  } catch {
+    return 'unsupported';
+  }
+}
+
+/** Браузер не сообщает сокету причину отказа: запрет пользователя виден только по разрешению. */
+async function connectionError(wsCode?: number, cause?: unknown): Promise<EimzoError> {
+  return (await getLocalNetworkPermission()) === 'denied'
+    ? new EimzoError('PERMISSION_DENIED', {}, { wsCode, cause })
+    : notInstalledError(wsCode, cause);
+}
+
 /** Как `CAPIWS` в e-imzo.js: одно WebSocket-соединение на каждый вызов. */
 export function createWebSocketTransport(options: WebSocketTransportOptions = {}): Transport {
-  return (request, { signal } = {}) =>
+  return (request, { signal, timeoutMs = 0 } = {}) =>
     new Promise<EimzoResponse>((resolve, reject) => {
       if (signal?.aborted) {
         reject(abortReason(signal));
@@ -105,15 +139,18 @@ export function createWebSocketTransport(options: WebSocketTransportOptions = {}
       };
       signal?.addEventListener('abort', onAbort, { once: true });
 
-      if (options.timeoutMs) {
+      const startTimer = (ms: number | undefined) => {
+        if (!ms) return;
         timer = setTimeout(() => {
           settle(() => reject(new EimzoError('TIMEOUT')));
           socket.close();
-        }, options.timeoutMs);
-      }
+        }, ms);
+      };
+      startTimer(options.timeoutMs);
 
       socket.onopen = () => {
         if (settled) return;
+        if (options.timeoutMs === undefined) startTimer(timeoutMs);
         try {
           socket.send(JSON.stringify(request));
         } catch (cause) {
@@ -133,11 +170,11 @@ export function createWebSocketTransport(options: WebSocketTransportOptions = {}
       };
       // Ошибка соединения: `close` обычно следует за ней, но не ждём его.
       socket.onerror = () => {
-        settle(() => reject(notInstalledError()));
+        settle(() => void connectionError().then(reject));
         socket.close();
       };
       // Закрытие до ответа — значит E-IMZO недоступен.
-      socket.onclose = (event) => settle(() => reject(notInstalledError(event.code)));
+      socket.onclose = (event) => settle(() => void connectionError(event.code).then(reject));
     });
 }
 
@@ -145,13 +182,14 @@ export function createCapiwsTransport(
   capiws: CapiwsLike,
   options: Pick<WebSocketTransportOptions, 'timeoutMs'> = {},
 ): Transport {
-  return (request, { signal } = {}) => {
+  return (request, { signal, timeoutMs = 0 } = {}) => {
+    const limit = options.timeoutMs ?? timeoutMs;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // Расширение не умеет отменять вызов: отмена только прекращает ожидание ответа.
     if (signal?.aborted) return Promise.reject(abortReason(signal));
     const call = new Promise<EimzoResponse>((resolve, reject) => {
-      if (options.timeoutMs) {
-        timer = setTimeout(() => reject(new EimzoError('TIMEOUT')), options.timeoutMs);
+      if (limit) {
+        timer = setTimeout(() => reject(new EimzoError('TIMEOUT')), limit);
       }
       const ok = (_event: unknown, data: EimzoResponse) => resolve(data);
       const fail = (code?: number) => reject(notInstalledError(code));

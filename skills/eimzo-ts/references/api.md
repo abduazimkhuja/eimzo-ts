@@ -17,13 +17,13 @@ Without a bundler: `<script src="https://unpkg.com/eimzo-ts@0.4/dist/index.globa
 
 | Option | Type | Default | Notes |
 |---|---|---|---|
-| `apiKeys` | `Record<string, string> \| string[]` | — | Domain → API key. `DEV_API_KEYS` covers `localhost`, `127.0.0.1`. Omitted → `apikey` is not called. |
+| `apiKeys` | `Record<string, string> \| string[] \| string` | — | Domain → API key; the string form is `'domain=key,domain=key'`. `DEV_API_KEYS` covers `localhost`, `127.0.0.1`. Omitted → `apikey` is not called. |
 | `backend` | `EimzoBackend<TLogin>` | — | `{ getChallenge?(opts?): Promise<string>; login?(pkcs7, opts?): Promise<TLogin>; timestamp?(pkcs7, opts?): Promise<string> }`; `opts = { signal? }` |
-| `minVersion` | `string` | `'4.86'` | `'major.minor'` |
+| `minVersion` | `string` | `'4.86'` | `'major.minor'`. Set `'3.37'` to support `ftjc` tokens (E-IMZO older than 4.12). |
 | `locale` | `string` | `'ru'` | `'ru' \| 'uz-Latn' \| 'uz-Cyrl' \| 'kaa' \| 'en'` or custom with `messages` |
 | `messages` | `Record<locale, Partial<Record<key, string>>>` | — | Strings with `{param}` placeholders; JSON catalogs: `eimzo-ts/locales/<locale>.json`. Missing texts fall back to `messages.ru`, then built-in Russian. |
 | `autoReloadKey` | `boolean` | `true` | On `KEY_NOT_FOUND`, reload the same key and retry `sign` once. Not applied when `keyId` is passed explicitly. |
-| `timeoutMs` | `number` | none | Every call. Signing waits for the user, so keep it unset or large; prefer `signal: AbortSignal.timeout(ms)` per operation. |
+| `timeoutMs` | `number` | 30 s, except calls that wait for the user | Loading a key, signing and `call()` are not limited by default. Your own value applies to every call, signing included, so keep it unset; prefer `signal: AbortSignal.timeout(ms)` per operation. `0` = no timeout. |
 | `url` | `string` | `defaultEimzoUrl()` | `wss://127.0.0.1:64443/service/cryptapi` on https, `ws://127.0.0.1:64646/service/cryptapi` otherwise |
 | `WebSocketImpl` | `typeof WebSocket` | global | For non-browser environments. |
 | `transport` | `(req: { plugin?, name, arguments? }, opts?: { signal? }) => Promise<{ success: boolean, reason?, ... }>` | WebSocket or `EIMZOEXT` | Use for tests. |
@@ -71,7 +71,7 @@ Non-2xx, a network failure, or (challenge and timestamp only) a present `status 
 ## EimzoError
 
 `code`, `params`, `message` (localized), `reason` (raw E-IMZO text), `status` (E-IMZO numeric status),
-`wsCode` (WebSocket close code), `httpStatus` (backend). Codes: `NOT_INSTALLED`, `WEBSOCKET_UNSUPPORTED`, `NOT_IN_BROWSER`,
+`wsCode` (WebSocket close code), `httpStatus` (backend). Codes: `NOT_INSTALLED`, `PERMISSION_DENIED`, `WEBSOCKET_UNSUPPORTED`, `NOT_IN_BROWSER`,
 `TIMEOUT`, `OUTDATED_VERSION {installed, min}`, `API_KEY_REJECTED`, `WRONG_PASSWORD`, `CANCELLED`,
 `KEY_NOT_FOUND`, `FILE_TOO_LARGE {size, max}`, `KEY_NOT_LOADED`, `BACKEND_NOT_CONFIGURED {methods}`,
 `BACKEND_ERROR {status?, detail?}`, `EIMZO_ERROR {reason?}`.

@@ -12,8 +12,11 @@ import {
   type WebSocketTransportOptions,
 } from './transport';
 
-/** Пары «домен → API-KEY» или плоский массив `[домен, ключ, домен, ключ, ...]`, как в демо. */
-export type ApiKeys = Record<string, string> | string[];
+/**
+ * Пары «домен → API-KEY», плоский массив `[домен, ключ, домен, ключ, ...]`, как в демо,
+ * или строка `домен=ключ,домен=ключ` — удобно для переменной окружения.
+ */
+export type ApiKeys = Record<string, string> | string[] | string;
 
 /** Аппаратные носители: подписывают без `load_key`, `id` передаётся в `create_pkcs7` напрямую. */
 export type DeviceType = 'idcard' | 'baikey' | 'ckc';
@@ -92,6 +95,8 @@ export const DEV_API_KEYS: Record<string, string> = {
 };
 
 const DEFAULT_MIN_VERSION = '4.86';
+/** Для вызовов, которые не ждут пользователя. */
+const DEFAULT_TIMEOUT_MS = 30_000;
 // Пороги из e-imzo-client.js (NEW_API2 / NEW_API3).
 const VERSION_PFX_ONLY: EimzoVersion = { major: 4, minor: 12 };
 const VERSION_BAIK_CKC: EimzoVersion = { major: 4, minor: 86 };
@@ -123,6 +128,8 @@ interface InvokeOptions {
    * но отправленный вызов не обрывается, чтобы очередь дождалась ответа E-IMZO.
    */
   interruptible?: boolean;
+  /** `0` — вызов может ждать пользователя (окно пароля), таймаута по умолчанию нет. */
+  timeoutMs?: number;
 }
 
 function parseVersion(value: string): EimzoVersion {
@@ -133,8 +140,21 @@ function parseVersion(value: string): EimzoVersion {
 
 function flattenApiKeys(keys: ApiKeys | undefined): string[] {
   if (!keys) return [];
-  if (Array.isArray(keys)) return keys;
-  return Object.keys(keys).reduce<string[]>((acc, domain) => acc.concat(domain, keys[domain]), []);
+  let flat: unknown[];
+  if (typeof keys === 'string') {
+    const pairs = keys.split(',').filter((pair) => pair.trim());
+    flat = pairs.flatMap((pair) => {
+      const [domain, ...key] = pair.split('=');
+      return [domain.trim(), key.join('=').trim()];
+    });
+  } else {
+    flat = Array.isArray(keys) ? keys : Object.entries(keys).flat();
+  }
+  // Ошибку настройки сообщаем сами: отказ E-IMZO не объясняет, что именно не так.
+  if (flat.length % 2 !== 0 || !flat.every((value) => isString(value) && value !== '')) {
+    throw new EimzoError('API_KEY_REJECTED', {}, { reason: 'apiKeys: every domain must have a non-empty key' });
+  }
+  return flat as string[];
 }
 
 function toBase64(data: SignableData, alreadyBase64: boolean): string {
@@ -272,7 +292,7 @@ export class Eimzo<TLogin = unknown> {
     args: unknown[] = [],
     options: EimzoCallOptions = {},
   ): Promise<EimzoResponse & R> {
-    return this.guard(() => this.invoke<R>(plugin, name, args, { signal: options.signal }));
+    return this.guard(() => this.invoke<R>(plugin, name, args, { signal: options.signal, timeoutMs: 0 }));
   }
 
   /** `R` — поля ответа, которые читает вызывающий код; значения всё равно проверяются. */
@@ -280,12 +300,20 @@ export class Eimzo<TLogin = unknown> {
     plugin: string,
     name: string,
     args: unknown[] = [],
-    { signal, interruptible = true }: InvokeOptions = {},
+    { signal, interruptible = true, timeoutMs }: InvokeOptions = {},
   ): Promise<EimzoResponse & R> {
     await this.whenReady(signal);
+    const ready = this.ready;
     // Отмена во время init: запрос ещё не отправлен — не отправляем.
     throwIfAborted(signal);
-    const res = await this.send({ plugin, name, arguments: args }, interruptible ? signal : undefined);
+    const request = { plugin, name, arguments: args };
+    const res = await this.send(request, interruptible ? signal : undefined, timeoutMs).catch((error: unknown) => {
+      // E-IMZO мог перезапуститься и забыть API-ключи: следующий вызов повторит init.
+      // Поздний отказ старого вызова не должен сбросить уже обновлённый init.
+      const connectionLost = isEimzoError(error, 'NOT_INSTALLED') || isEimzoError(error, 'TIMEOUT');
+      if (connectionLost && this.ready === ready) this.ready = null;
+      throw error;
+    });
     if (!res.success) throw errorFromResponse(res);
     return res as EimzoResponse & R;
   }
@@ -294,8 +322,12 @@ export class Eimzo<TLogin = unknown> {
    * Единственная точка вызова транспорта. Транспорт может быть чужим (EIMZOEXT, свой
    * `transport`), поэтому форму ответа проверяем здесь, а не в каждой реализации.
    */
-  private async send(request: EimzoRequest, signal?: AbortSignal): Promise<EimzoResponse> {
-    const res: unknown = await this.transport(request, { signal });
+  private async send(
+    request: EimzoRequest,
+    signal?: AbortSignal,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  ): Promise<EimzoResponse> {
+    const res: unknown = await this.transport(request, { signal, timeoutMs });
     if (!isRecord(res) || Array.isArray(res) || typeof res.success !== 'boolean') {
       throw new EimzoError('EIMZO_ERROR', { reason: 'invalid response' });
     }
@@ -399,7 +431,7 @@ export class Eimzo<TLogin = unknown> {
     throwIfAborted(signal);
     await this.releaseCurrentKey(signal);
     throwIfAborted(signal);
-    const queued = { signal, interruptible: false };
+    const queued = { signal, interruptible: false, timeoutMs: 0 };
     let keyId: unknown;
     if (typeof key === 'string') {
       keyId = key;
@@ -488,6 +520,7 @@ export class Eimzo<TLogin = unknown> {
         {
           signal: options.signal,
           interruptible: false,
+          timeoutMs: 0,
         },
       );
       if (typeof res.pkcs7_64 !== 'string' || !res.pkcs7_64) {
@@ -510,6 +543,7 @@ export class Eimzo<TLogin = unknown> {
       // Отменённая операция не меняет состояние: следующий sign() сам перезагрузит ключ.
       throwIfAborted(options.signal);
       this.currentKeyId = null; // старый keyId уже недействителен, выгружать нечего
+      this.ready = null; // после перезапуска E-IMZO не помнит и API-ключи
       return create(await this.doLoadKey(key, { signal: options.signal }));
     }
   }

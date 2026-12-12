@@ -8,6 +8,8 @@ type NoParams = {};
 export interface EimzoErrorParams {
   /** E-IMZO.exe не запущен или не установлен (WebSocket не открылся). */
   NOT_INSTALLED: NoParams;
+  /** Пользователь запретил сайту доступ к программам на компьютере (Chrome 147+, Local Network Access). */
+  PERMISSION_DENIED: NoParams;
   /** Браузер не поддерживает WebSocket. */
   WEBSOCKET_UNSUPPORTED: NoParams;
   /** Вызов на сервере (SSR): E-IMZO работает на компьютере пользователя, а не на сервере. */

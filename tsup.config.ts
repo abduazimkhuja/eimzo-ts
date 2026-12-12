@@ -1,13 +1,17 @@
-import { defineConfig } from 'tsup';
+import { defineConfig, type Options } from 'tsup';
 
-export default defineConfig({
-  entry: ['src/index.ts'],
-  format: ['esm', 'cjs', 'iife'],
-  globalName: 'EimzoClient',
-  target: 'es2020',
-  dts: true,
-  sourcemap: true,
-  clean: true,
-  // JSON-каталоги сообщений публикуются как `eimzo-ts/locales/<язык>.json`.
-  onSuccess: 'node scripts/copy-locales.mjs',
-});
+const common: Options = { target: 'es2020', sourcemap: true };
+
+export default defineConfig([
+  {
+    ...common,
+    entry: ['src/index.ts', 'src/testing.ts'],
+    format: ['esm', 'cjs'],
+    dts: true,
+    // Сборки идут параллельно: не удаляем результат соседней.
+    clean: ['!**/*.global.*'],
+    // JSON-каталоги сообщений публикуются как `eimzo-ts/locales/<язык>.json`.
+    onSuccess: 'node scripts/copy-locales.mjs',
+  },
+  { ...common, entry: ['src/index.ts'], format: 'iife', globalName: 'EimzoClient' },
+]);

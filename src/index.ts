@@ -45,9 +45,12 @@ export {
   createDefaultTransport,
   createWebSocketTransport,
   defaultEimzoUrl,
+  getLocalNetworkPermission,
   type CapiwsLike,
   type EimzoRequest,
   type EimzoResponse,
+  type LocalNetworkPermission,
   type Transport,
+  type TransportCallOptions,
   type WebSocketTransportOptions,
 } from './transport';
