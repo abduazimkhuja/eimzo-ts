@@ -5,7 +5,7 @@
  * Единственный источник: examples/_shared/. В каждый пример файл копирует `npm run examples:sync`.
  */
 import { createEimzo, DEV_API_KEYS, isEimzoError } from 'eimzo-ts';
-import { createMockTransport } from './mock-transport';
+import { createMockTransport } from 'eimzo-ts/testing';
 
 const isBrowser = typeof window !== 'undefined';
 const isLocal = isBrowser && ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -15,7 +15,7 @@ export const mode: 'real' | 'mock' = isBrowser
   : 'mock';
 
 // Создание экземпляра безопасно и на сервере: к E-IMZO обращаются только методы, а их зовут из браузера.
-export const eimzo = createEimzo(mode === 'mock' ? { transport: createMockTransport() } : { apiKeys: DEV_API_KEYS });
+export const eimzo = createEimzo(mode === 'mock' ? { transport: createMockTransport({ delayMs: 400 }) } : { apiKeys: DEV_API_KEYS });
 
 /** Текст ошибки для пользователя; null — пользователь передумал, показывать нечего. */
 export function errorText(e: unknown): string | null {
